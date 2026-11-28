@@ -2,11 +2,12 @@
 // ESP32 + OLED + door relay + two buttons ("Check in", "Buy a day pass").
 //
 // Check-ins and passes work across every device in the same group, so the front door and the
-// pool door share passes. Libraries: Zend, ArduinoJson, Adafruit SSD1306, QRCode (ricmoo).
+// pool door share passes. Libraries: Zend, ArduinoJson, Adafruit SSD1306. QR codes use the
+// ESP32 core's own encoder.
 #include <Adafruit_SSD1306.h>
 #include <Preferences.h>
 #include <WiFi.h>
-#include <qrcode.h>
+#include <qrcode.h>  // the ESP32 core's esp_qrcode
 #include <Zend.h>
 
 #define WIFI_SSID "your-wifi"
@@ -30,17 +31,24 @@ void text(const String& a, const String& b = "") {
   oled.display();
 }
 
-void qr(const String& url, const String& caption) {
-  QRCode q;
-  uint8_t buf[qrcode_getBufferSize(5)];
-  qrcode_initText(&q, buf, 5, ECC_LOW, url.c_str());
+static String qrCaption;
+static void drawQr(esp_qrcode_handle_t q) {
+  int n = esp_qrcode_get_size(q);
   oled.clearDisplay();
-  for (uint8_t y = 0; y < q.size; y++)
-    for (uint8_t x = 0; x < q.size; x++)
-      if (qrcode_getModule(&q, x, y)) oled.fillRect(x * 2, y * 2, 2, 2, SSD1306_WHITE);
+  for (int y = 0; y < n; y++)
+    for (int x = 0; x < n; x++)
+      if (esp_qrcode_get_module(q, x, y)) oled.fillRect(x * 2, y * 2, 2, 2, SSD1306_WHITE);
   oled.setCursor(76, 28);
-  oled.println(caption);
+  oled.println(qrCaption);
   oled.display();
+}
+
+void qr(const String& url, const String& caption) {
+  qrCaption = caption;
+  esp_qrcode_config_t cfg = ESP_QRCODE_CONFIG_DEFAULT();
+  cfg.display_func = drawQr;
+  cfg.max_qrcode_version = 4;
+  esp_qrcode_generate(&cfg, url.c_str());
 }
 
 void openDoor(const String& who) {

@@ -6,8 +6,8 @@ Full guide: [docs.usezend.app/devices](https://docs.usezend.app/devices).
 
 | Folder | For |
 |---|---|
-| `arduino/Zend` | Arduino library for ESP32 boards (core 2.x and 3.x). Examples: `PayToWash` (settings and commands from the app), `GymDoor` (check-in and day passes) |
-| `python` | `zend_device.py` for Raspberry Pi and other Linux boards (standard library only). Examples: `water_dispenser.py`, `delivery_box.py` (signed readings) |
+| `arduino/Zend` | Arduino library for ESP32, ESP8266, UNO R4 WiFi, MKR WiFi 1010, Nano 33 IoT and Nano RP2040 Connect, plus `ZendSerial` for boards with no network (Uno, Nano, Mega) through a bridge. Examples: `HelloZend`, `PayToWash`, `GymDoor`, `UnoPayToWash`, `SerialBridge` |
+| `python` | `zend_device.py` for Raspberry Pi and other Linux boards (standard library only), and `zend_bridge.py` to bring an Uno online over USB. Examples: `water_dispenser.py`, `delivery_box.py` |
 | `micropython` | `zend.py` for ESP32 and Raspberry Pi Pico W running MicroPython |
 | `examples/zapp_settle_hold.mjs` | A ZApp server that pays a rider when a delivery box's signed reading says the parcel arrived |
 
@@ -27,6 +27,11 @@ data_raw  {"amount_kobo":50000,"reference":"wash|3","request_id":"zl_abcdefghjk"
 signed    zdev1|11111111-2222-3333-4444-555555555555|42|payment.received|zl_abcdefghjk|50000|wash/3|1800000000|1d15dbd68e9edb6effa946062c2aedf3afe0f310c23cc1306b204fcd27652681
 sig       6af6c67740040b970078f48ad104e0c3308ffb7c36bbe4cacf78aa32fdfcfa54
 ```
+
+## Tests
+
+- `tests/run_host_tests.sh`: runs on a laptop. Checks the Arduino SHA-256/HMAC against the test vector and 300 random cases, the Uno-side serial parser, the Pi bridge end to end (including a tampered event being dropped), and the Python and MicroPython signature checks.
+- `tests/compile_all.sh`: compiles the examples for Uno, Nano, Mega, UNO R4 WiFi, MKR WiFi 1010, Nano 33 IoT, NodeMCU, Wemos D1 mini and Nano ESP32 with `arduino-cli`.
 
 ## Safety
 

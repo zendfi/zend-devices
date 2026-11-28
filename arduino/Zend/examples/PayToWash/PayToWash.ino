@@ -1,13 +1,13 @@
 // Pay-to-wash: press the button, the screen shows a QR for ₦500, the relay runs for 30 minutes
 // once it's paid. ESP32 + SSD1306 128x64 OLED + a relay + a button.
 //
-// Libraries: Zend, ArduinoJson, Adafruit SSD1306, Adafruit GFX, QRCode (ricmoo).
+// Libraries: Zend, ArduinoJson, Adafruit SSD1306, Adafruit GFX. QR codes use the ESP32 core's own encoder.
 // Pair first on a laptop: `zend device pair "Laundry, machine 3" --hardware esp32`, then paste
 // the key and secret from ~/.zend/devices/laundry-machine-3.json below (or load them from NVS).
 #include <Adafruit_SSD1306.h>
 #include <Preferences.h>
 #include <WiFi.h>
-#include <qrcode.h>
+#include <qrcode.h>  // the ESP32 core's esp_qrcode
 #include <Zend.h>
 
 #define WIFI_SSID "your-wifi"
@@ -37,19 +37,26 @@ void text(const String& a, const String& b = "") {
   oled.display();
 }
 
-void showQr(const String& url, const String& label) {
-  QRCode qr;
-  uint8_t data[qrcode_getBufferSize(4)];
-  qrcode_initText(&qr, data, 4, ECC_LOW, url.c_str());
+static String qrLabel;
+static void drawQr(esp_qrcode_handle_t q) {
+  int n = esp_qrcode_get_size(q);
   oled.clearDisplay();
-  for (uint8_t y = 0; y < qr.size; y++)
-    for (uint8_t x = 0; x < qr.size; x++)
-      if (qrcode_getModule(&qr, x, y)) oled.fillRect(2 + x * 2, 2 + y * 2, 2, 2, SSD1306_WHITE);
+  for (int y = 0; y < n; y++)
+    for (int x = 0; x < n; x++)
+      if (esp_qrcode_get_module(q, x, y)) oled.fillRect(2 + x * 2, 2 + y * 2, 2, 2, SSD1306_WHITE);
   oled.setCursor(72, 20);
   oled.println("Scan to");
   oled.setCursor(72, 32);
-  oled.println("pay " + label);
+  oled.println("pay " + qrLabel);
   oled.display();
+}
+
+void showQr(const String& url, const String& label) {
+  qrLabel = label;
+  esp_qrcode_config_t cfg = ESP_QRCODE_CONFIG_DEFAULT();
+  cfg.display_func = drawQr;
+  cfg.max_qrcode_version = 4;  // 33 modules: fits a 64-pixel-high screen at 2 px each
+  esp_qrcode_generate(&cfg, url.c_str());
 }
 
 void setup() {
